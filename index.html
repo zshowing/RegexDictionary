@@ -2,126 +2,725 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>英文单词搜索（正则版）</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="英文单词正则搜索工具：支持可视化正则拼装、逐段语法解析、精准着色联动与 37 万词条毫秒级离线检索。"
+    />
+    <meta property="og:title" content="英文单词正则搜索" />
+    <meta
+      property="og:description"
+      content="可视化正则表达式拼装与 37 万英文词条实时检索，支持逐段高亮解析与移动端触控体验。"
+    />
+    <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b111e" media="(prefers-color-scheme: dark)" />
+    <title>英文单词正则搜索</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("regex-dict-theme");
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var theme = saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {}
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
-    <div class="aurora aurora-a"></div>
-    <div class="aurora aurora-b"></div>
-    <main class="app-shell">
-      <header class="hero">
-        <p class="hero-tag"></p>
-        <h1>英文单词搜索（正则版）</h1>
-        <p class="hero-sub">
-          你可以点按钮拼表达式或直接输入来匹配单词，可以在右侧看到每个符号在结果里匹配了哪一段。
-        </p>
-        <div id="loadStatus" class="status-pill loading">正在加载词典...</div>
-      </header>
+  <body data-mobile-tab="results">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="./" class="brand-title">英文单词正则搜索</a>
 
-      <section class="workspace-grid">
-        <section class="panel builder-panel">
-          <div class="input-toolbar">
-            <h2>请输入正则表达式：</h2>
-            <button type="button" id="clearPatternBtn" class="clear-btn">清空</button>
-          </div>
-          <textarea
-            id="patternInput"
-            rows="2"
-            spellcheck="false"
-            placeholder="例如：^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b"
-          >^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b</textarea>
+        <div id="loadStatus" class="dict-meta is-loading" aria-live="polite">
+          正在加载内置词典…
+        </div>
 
-          <div class="regex-track-wrap">
-            <span class="regex-track-label">表达式分段预览（悬停任一处可联动高亮）</span>
-            <div id="regexTrack" class="regex-track empty">
-              输入表达式后，这里会把它拆成可联动的彩色片段。
+        <div class="topbar-actions">
+          <input
+            type="file"
+            id="dictFile"
+            class="sr-only"
+            accept=".txt,text/plain"
+          />
+          <button
+            type="button"
+            id="uploadDictBtn"
+            class="action-btn"
+            title="导入本地 .txt 词典文件"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span class="action-btn-label">导入词典</span>
+          </button>
+
+          <button
+            type="button"
+            id="themeToggleBtn"
+            class="icon-btn"
+            aria-label="切换浅色或深色主题"
+            title="切换主题"
+          >
+            <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" />
+              <path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" />
+              <path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" />
+              <path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" />
+              <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workbench">
+      <!-- Left Column: Editor + Track + Builder -->
+      <section class="column column-left" aria-label="正则构造工作区">
+        <div class="surface editor-surface">
+          <div class="section-head">
+            <label for="patternInput" class="section-title">正则表达式</label>
+            <div class="toolbar-actions">
+              <button
+                type="button"
+                id="undoPatternBtn"
+                class="ghost-btn"
+                disabled
+                title="撤销上一步修改"
+              >
+                撤销
+              </button>
+              <button
+                type="button"
+                id="copyPatternBtn"
+                class="ghost-btn"
+                title="复制当前正则表达式"
+              >
+                复制
+              </button>
+              <button
+                type="button"
+                id="clearPatternBtn"
+                class="ghost-btn ghost-btn-danger"
+                title="清空表达式"
+              >
+                清空
+              </button>
             </div>
           </div>
 
-          <p id="regexError" class="regex-error" hidden></p>
+          <div class="pattern-field-wrap">
+            <textarea
+              id="patternInput"
+              rows="2"
+              spellcheck="false"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              enterkeyhint="search"
+              placeholder="输入正则表达式，例如 ^un.*ed$ 或 b[aeiou]{2}t"
+            >^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b</textarea>
+          </div>
 
-          <aside id="hintCard" class="hint-card">
-            点击下面的按钮会把符号插入光标位置。
-          </aside>
+          <div class="mode-bar" role="group" aria-label="匹配选项">
+            <div class="segmented-control" role="group" aria-label="匹配范围">
+              <button
+                type="button"
+                class="seg-btn is-active"
+                data-match-mode="whole"
+                aria-pressed="true"
+              >
+                整词匹配
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                data-match-mode="partial"
+                aria-pressed="false"
+              >
+                包含子串
+              </button>
+            </div>
 
-          <div class="button-groups">
-            <div class="btn-group">
-              <h3>常见字符类</h3>
-              <div class="btn-grid">
-                <button class="token-btn" data-snippet="." data-cursor="0" data-hint="匹配任意一个字符（不含换行）">.</button>
-                <button class="token-btn" data-snippet="\\d" data-cursor="0" data-hint="匹配数字 0-9">\\d</button>
-                <button class="token-btn" data-snippet="\\w" data-cursor="0" data-hint="匹配字母/数字/下划线">\\w</button>
-                <button class="token-btn" data-snippet="[a-z]" data-cursor="-1" data-hint="匹配 a 到 z 的任意字符">[a-z]</button>
-                <button class="token-btn" data-snippet="[^aeiou]" data-cursor="-1" data-hint="匹配非元音字符">[^aeiou]</button>
-                <button class="token-btn" data-snippet="\\b" data-cursor="0" data-hint="单词边界（不消耗字符）">\\b</button>
+            <button
+              type="button"
+              id="caseToggleBtn"
+              class="toggle-btn is-active"
+              aria-pressed="true"
+              title="切换是否忽略英文字母大小写"
+            >
+              忽略大小写 (i)
+            </button>
+          </div>
+
+          <div class="track-section">
+            <div class="track-header">
+              <span class="subtle-label">表达式分段（悬停或点击任意片段联动高亮）</span>
+              <button
+                type="button"
+                id="unlockTokenBtn"
+                class="link-btn"
+                hidden
+              >
+                取消锁定
+              </button>
+            </div>
+            <div
+              id="regexTrack"
+              class="regex-track is-empty"
+              role="list"
+              aria-label="表达式分段列表"
+            >
+              输入表达式后，这里会拆解为可联动的彩色片段。
+            </div>
+          </div>
+
+          <!-- Context Inspector shown when a token is tapped/locked or hovered -->
+          <div id="tokenInspector" class="token-inspector" hidden aria-live="polite">
+            <code id="inspectorCode" class="inspector-code"></code>
+            <span id="inspectorDesc" class="inspector-desc"></span>
+          </div>
+
+          <p id="regexError" class="regex-error" role="alert" hidden></p>
+
+          <!-- Mobile quick swipeable symbol bar (visible on narrow touch screens in Results tab) -->
+          <div class="quick-strip-wrap" aria-label="快捷符号条">
+            <div class="quick-strip">
+              <button type="button" class="quick-key" data-snippet="." data-cursor="0" data-hint="任意单个字符">.</button>
+              <button type="button" class="quick-key" data-snippet="[a-z]" data-cursor="-1" data-hint="任意小写字母">[a-z]</button>
+              <button type="button" class="quick-key" data-snippet="[aeiou]" data-cursor="-1" data-hint="元音字母">[aeiou]</button>
+              <button type="button" class="quick-key" data-snippet="[^aeiou]" data-cursor="-1" data-hint="非元音字母">[^aeiou]</button>
+              <button type="button" class="quick-key" data-snippet="*" data-cursor="0" data-hint="0 次或多次">*</button>
+              <button type="button" class="quick-key" data-snippet="+" data-cursor="0" data-hint="1 次或多次">+</button>
+              <button type="button" class="quick-key" data-snippet="?" data-cursor="0" data-hint="0 或 1 次">?</button>
+              <button type="button" class="quick-key" data-snippet="{2,4}" data-cursor="-1" data-hint="重复 2 到 4 次">{2,4}</button>
+              <button type="button" class="quick-key" data-snippet="^" data-cursor="0" data-hint="单词开头">^</button>
+              <button type="button" class="quick-key" data-snippet="$" data-cursor="0" data-hint="单词结尾">$</button>
+              <button type="button" class="quick-key" data-snippet="()" data-cursor="-1" data-hint="捕获分组">()</button>
+              <button type="button" class="quick-key" data-snippet="|" data-cursor="0" data-hint="逻辑或">|</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Symbol Keyboard + Examples (Desktop always visible; Mobile tab = "builder") -->
+        <div class="surface builder-surface mobile-pane" data-pane="builder">
+          <div id="hintCard" class="hint-bar" aria-live="polite">
+            点击下方按键将符号插入光标位置，悬停可预览说明。
+          </div>
+
+          <div class="key-groups">
+            <section class="key-group">
+              <h3>常用字符类</h3>
+              <div class="key-grid">
+                <button type="button" class="token-btn" data-snippet="." data-cursor="0" data-hint="匹配任意一个字符（不含换行）">
+                  <span class="key-symbol">.</span>
+                  <span class="key-caption">任意字符</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="\d" data-cursor="0" data-hint="匹配数字 0-9">
+                  <span class="key-symbol">\d</span>
+                  <span class="key-caption">数字</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="\w" data-cursor="0" data-hint="匹配字母、数字或下划线">
+                  <span class="key-symbol">\w</span>
+                  <span class="key-caption">字母数字</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="[a-z]" data-cursor="-1" data-hint="匹配 a 到 z 的任意小写字母">
+                  <span class="key-symbol">[a-z]</span>
+                  <span class="key-caption">字母范围</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="[aeiou]" data-cursor="-1" data-hint="匹配任意一个元音字母">
+                  <span class="key-symbol">[aeiou]</span>
+                  <span class="key-caption">元音</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="[^aeiou]" data-cursor="-1" data-hint="匹配任意非元音字符">
+                  <span class="key-symbol">[^aeiou]</span>
+                  <span class="key-caption">非元音</span>
+                </button>
               </div>
-            </div>
+            </section>
 
-            <div class="btn-group">
+            <section class="key-group">
               <h3>重复次数</h3>
-              <div class="btn-grid">
-                <button class="token-btn" data-snippet="*" data-cursor="0" data-hint="前一项出现 0 次或更多">*</button>
-                <button class="token-btn" data-snippet="+" data-cursor="0" data-hint="前一项出现 1 次或更多">+</button>
-                <button class="token-btn" data-snippet="?" data-cursor="0" data-hint="前一项出现 0 或 1 次">?</button>
-                <button class="token-btn" data-snippet="{2}" data-cursor="0" data-hint="前一项恰好重复 2 次">{2}</button>
-                <button class="token-btn" data-snippet="{2,4}" data-cursor="0" data-hint="前一项重复 2 到 4 次">{2,4}</button>
-                <button class="token-btn" data-snippet="*?" data-cursor="0" data-hint="惰性匹配：尽可能少地匹配">*?</button>
+              <div class="key-grid">
+                <button type="button" class="token-btn" data-snippet="*" data-cursor="0" data-hint="前一项出现 0 次或多次">
+                  <span class="key-symbol">*</span>
+                  <span class="key-caption">0 次或多次</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="+" data-cursor="0" data-hint="前一项出现 1 次或多次">
+                  <span class="key-symbol">+</span>
+                  <span class="key-caption">1 次或多次</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="?" data-cursor="0" data-hint="前一项出现 0 或 1 次">
+                  <span class="key-symbol">?</span>
+                  <span class="key-caption">可选 0/1</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="{2}" data-cursor="-1" data-hint="前一项恰好重复 2 次">
+                  <span class="key-symbol">{2}</span>
+                  <span class="key-caption">恰好 2 次</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="{2,4}" data-cursor="-1" data-hint="前一项重复 2 到 4 次">
+                  <span class="key-symbol">{2,4}</span>
+                  <span class="key-caption">2 到 4 次</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="*?" data-cursor="0" data-hint="惰性匹配：尽可能少地重复">
+                  <span class="key-symbol">*?</span>
+                  <span class="key-caption">惰性匹配</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="key-group">
+              <h3>定位与分组</h3>
+              <div class="key-grid">
+                <button type="button" class="token-btn" data-snippet="^" data-cursor="0" data-hint="匹配开头位置（不消耗字符）">
+                  <span class="key-symbol">^</span>
+                  <span class="key-caption">开头锚点</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="$" data-cursor="0" data-hint="匹配结尾位置（不消耗字符）">
+                  <span class="key-symbol">$</span>
+                  <span class="key-caption">结尾锚点</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="\b" data-cursor="0" data-hint="匹配单词边界（不消耗字符）">
+                  <span class="key-symbol">\b</span>
+                  <span class="key-caption">单词边界</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="|" data-cursor="0" data-hint="逻辑或：匹配左边或右边">
+                  <span class="key-symbol">|</span>
+                  <span class="key-caption">逻辑或</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="()" data-cursor="-1" data-hint="捕获分组：将一段视为整体并可反向引用">
+                  <span class="key-symbol">()</span>
+                  <span class="key-caption">捕获分组</span>
+                </button>
+                <button type="button" class="token-btn" data-snippet="(?:)" data-cursor="-1" data-hint="非捕获分组：仅用于组合，不保存分组">
+                  <span class="key-symbol">(?:)</span>
+                  <span class="key-caption">非捕获组</span>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <section class="examples-section" aria-label="背词与常用示例">
+            <div class="examples-head">
+              <h3>常用示例</h3>
+              <div class="segmented-control segmented-compact examples-tabs" role="group" aria-label="示例分类">
+                <button type="button" class="seg-btn is-active" data-example-tab="classic" aria-pressed="true">
+                  经典示例
+                </button>
+                <button type="button" class="seg-btn" data-example-tab="prefix" aria-pressed="false">
+                  相同开头
+                </button>
+                <button type="button" class="seg-btn" data-example-tab="suffix" aria-pressed="false">
+                  相同结尾
+                </button>
+                <button type="button" class="seg-btn" data-example-tab="root" aria-pressed="false">
+                  同词根
+                </button>
               </div>
             </div>
 
-            <div class="btn-group">
-              <h3>定位与逻辑</h3>
-              <div class="btn-grid">
-                <button class="token-btn" data-snippet="^" data-cursor="0" data-hint="匹配开头位置">^</button>
-                <button class="token-btn" data-snippet="$" data-cursor="0" data-hint="匹配结尾位置">$</button>
-                <button class="token-btn" data-snippet="|" data-cursor="0" data-hint="或：匹配左边或右边">|</button>
-                <button class="token-btn" data-snippet="()" data-cursor="-1" data-hint="分组：把一段看成一个整体">()</button>
-                <button class="token-btn" data-snippet="(?:)" data-cursor="-1" data-hint="非捕获分组：只分组，不保存内容">(?:)</button>
-                <button class="token-btn" data-snippet="[aeiou]" data-cursor="-1" data-hint="从字符集合中选一个">[aeiou]</button>
+            <div class="example-row" id="exampleRow">
+              <!-- 经典示例（还原原有示例并单独归类） -->
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b"
+                data-hint="原版全按钮综合示例，涵盖字符类、量词、分组与锚点，匹配 strengths"
+              >
+                全按钮示例（默认）
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="^un.*ed$"
+                data-hint="否定前缀 un- 开头且以 -ed 结尾的单词，如 unexpected、unabated"
+              >
+                ^un.*ed$
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="b[aeiou]{2}t"
+                data-hint="字符类 + 精确重复：匹配 b 开头、中间 2 个元音、t 结尾（bait、beat、boat、boot）"
+              >
+                b[aeiou]{2}t
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="colou?r"
+                data-hint="可选量词 ?：同时匹配英式与美式拼写 color / colour"
+              >
+                colou?r
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="^([a-z])([a-z])[a-z]\2\1$"
+                data-hint="捕获分组与反向引用：找出 5 字母回文词，如 civic、kayak、level、radar"
+              >
+                5字母回文词
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern=".*([a-z])\1.*([a-z])\2.*"
+                data-hint="反向引用查找含两组连续叠字的单词，如 balloon、committee、bookkeeper"
+              >
+                含两组叠字
+              </button>
+
+              <!-- 相同开头 -->
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^pre[a-z]{3,6}$"
+                data-hint="前缀 pre-（在…之前）：对比 predict、prelude、premise、prevail"
+                hidden
+              >
+                pre- 开头
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^con[a-z]{4,6}$"
+                data-hint="前缀 con-（共同/加强）：辨析 confide、confirm、conform、console"
+                hidden
+              >
+                con- 开头
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^compl[aei][a-z]{2,6}$"
+                data-hint="高频易混 compl- 词群：complement、compliment、complacent、compliant"
+                hidden
+              >
+                compl- 开头
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^(?:in|im)p[a-z]{3,6}$"
+                data-hint="易混前缀 imp- / inp-：区分 impair、impart、impede、impel、implicit"
+                hidden
+              >
+                in- / im-p 开头
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^sub[a-z]{3,6}$"
+                data-hint="前缀 sub-（在下/次级）：汇总 subdue、subject、sublime、submit、subtle"
+                hidden
+              >
+                sub- 开头
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^inter[a-z]{3,6}$"
+                data-hint="前缀 inter-（相互/之间）：汇总 interact、interim、interval、intervene"
+                hidden
+              >
+                inter- 开头
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="prefix"
+                data-pattern="^trans[a-z]{3,6}$"
+                data-hint="前缀 trans-（跨越/转变）：汇总 transact、transit、transmit、transpose"
+                hidden
+              >
+                trans- 开头
+              </button>
+
+              <!-- 相同结尾 -->
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{3,5}(?:ible|able)$"
+                data-hint="最常拼混的形容词后缀：audible / credible (-ible) vs capable / durable (-able)"
+                hidden
+              >
+                -ible / -able
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{3,5}(?:ence|ance)$"
+                data-hint="高频易混名词后缀：absence / essence (-ence) vs balance / finance (-ance)"
+                hidden
+              >
+                -ence / -ance
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{3,5}(?:ent|ant)$"
+                data-hint="高频易混形容词/名词结尾：latent / potent (-ent) vs blatant / vibrant (-ant)"
+                hidden
+              >
+                -ent / -ant
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{3,5}(?:tion|sion)$"
+                data-hint="抽象名词高频后缀：对比 abduction / option (-tion) 与 tension / version (-sion)"
+                hidden
+              >
+                -tion / -sion
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{2,6}(?:cede|ceed|sede)$"
+                data-hint="易混动词结尾：precede、proceed、concede、recede、succeed、supersede"
+                hidden
+              >
+                -cede / -ceed / -sede
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{3,6}ious$"
+                data-hint="高频 -ious 形容词：arduous、copious、dubious、tedious、abstemious"
+                hidden
+              >
+                -ious 结尾
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="suffix"
+                data-pattern="^[a-z]{3,5}(?:ize|ise)$"
+                data-hint="动词后缀辨析：advise / devise / revise (-ise) 与 realize / utilize (-ize)"
+                hidden
+              >
+                -ize / -ise
+              </button>
+
+              <!-- 同词根 -->
+              <button
+                type="button"
+                class="example-btn"
+                data-category="root"
+                data-pattern="^[a-z]{0,5}spect[a-z]{0,4}$"
+                data-hint="词根 spect（看）：串联 aspect、inspect、prospect、respect、suspect"
+                hidden
+              >
+                spect 词根(看)
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="root"
+                data-pattern="^[a-z]{0,6}dict[a-z]{0,4}$"
+                data-hint="词根 dict（说）：串联 addict、dictate、predict、verdict、contradict"
+                hidden
+              >
+                dict 词根(说)
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="root"
+                data-pattern="^[a-z]{0,5}cept[a-z]{0,4}$"
+                data-hint="词根 cept（拿/抓）：串联 accept、concept、except、percept、intercept"
+                hidden
+              >
+                cept 词根(拿)
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="root"
+                data-pattern="^[a-z]{1,3}ough[a-z]?$"
+                data-hint="汇总读音迥异的 -ough 词群：though、through、rough、cough、dough、bough"
+                hidden
+              >
+                -ough 拼写词群
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="root"
+                data-pattern="^[a-z]{3,10}phobia$"
+                data-hint="后缀词根 -phobia（恐惧症）：acrophobia、claustrophobia 等"
+                hidden
+              >
+                -phobia 词群
+              </button>
+            </div>
+
+            <p id="exampleNote" class="example-note">
+              点击任意示例即可快速套用，可切换上方标签按相同开头、相同结尾或词根汇总背词。
+            </p>
+          </section>
+        </div>
+      </section>
+
+      <!-- Right Column: Token Breakdown + Live Results -->
+      <section class="column column-right" aria-label="解析与匹配结果">
+        <!-- Token Explanation Surface (Desktop always visible; Mobile tab = "explain") -->
+        <div class="surface explain-surface mobile-pane" data-pane="explain">
+          <div class="section-head">
+            <div class="section-title-group">
+              <h2 class="section-title">表达式逐段解析</h2>
+              <span id="tokenCountMeta" class="meta-inline">0 段</span>
+            </div>
+            <button
+              type="button"
+              id="toggleLegendBtn"
+              class="ghost-btn desktop-only-btn"
+              aria-expanded="true"
+            >
+              收起
+            </button>
+          </div>
+          <div id="tokenLegend" class="token-legend is-empty">
+            输入表达式后，这里会逐段解释每个符号的含义，并与匹配结果颜色一一对应。
+          </div>
+        </div>
+
+        <!-- Results Surface (Desktop always visible; Mobile tab = "results") -->
+        <div class="surface results-surface mobile-pane" data-pane="results">
+          <div class="results-header">
+            <div class="results-title-block">
+              <h2 class="section-title">匹配结果</h2>
+              <div class="stats-inline" aria-live="polite">
+                <span><strong id="matchCount">0</strong> 匹配</span>
+                <span aria-hidden="true">·</span>
+                <span>已展示 <strong id="shownCount">0</strong></span>
+                <span aria-hidden="true" id="timingSep" hidden>·</span>
+                <span id="searchTiming" hidden></span>
               </div>
             </div>
-          </div>
 
-          <div class="quick-examples">
-            <h3>一键示例</h3>
-            <div class="example-row">
-              <button class="example-btn" data-pattern="^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b">全按钮示例（默认）</button>
-              <button class="example-btn" data-pattern="^un.*ed$">^un.*ed$</button>
-              <button class="example-btn" data-pattern="b[aeiou]{2}t">b[aeiou]{2}t</button>
-              <button class="example-btn" data-pattern="colou?r">colou?r</button>
+            <div class="results-controls">
+              <div class="segmented-control segmented-compact" role="group" aria-label="结果排序">
+                <button type="button" class="seg-btn is-active" data-sort="alpha" aria-pressed="true">
+                  字母序
+                </button>
+                <button type="button" class="seg-btn" data-sort="shortest" aria-pressed="false">
+                  最短
+                </button>
+                <button type="button" class="seg-btn" data-sort="longest" aria-pressed="false">
+                  最长
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="copyMatchesBtn"
+                class="ghost-btn"
+                disabled
+                title="复制当前匹配词表到剪贴板"
+              >
+                复制词表
+              </button>
             </div>
           </div>
 
-          <div class="manual-load">
-            <label for="dictFile">或者，你也可以手动上传你自己的词典文件（txt格式）：</label>
-            <input type="file" id="dictFile" accept=".txt,text/plain" />
-          </div>
-        </section>
+          <ul id="resultList" class="result-list" aria-label="匹配的英文单词列表"></ul>
 
-        <section class="panel result-panel">
-          <h2>表达式每部分解释：</h2>
-          <div id="tokenLegend" class="token-legend empty">
-            输入表达式后，这里会解释每个符号的含义并用颜色对应到结果中的匹配片段。
+          <div id="loadMoreWrap" class="load-more-wrap" hidden>
+            <button type="button" id="loadMoreBtn" class="load-more-btn">
+              加载更多结果
+            </button>
           </div>
-
-          <div class="stats-row">
-            <div class="stat-card">
-              <span class="stat-label">总匹配数</span>
-              <strong id="matchCount">0</strong>
-            </div>
-            <div class="stat-card">
-              <span class="stat-label">当前展示</span>
-              <strong id="shownCount">0</strong>
-            </div>
-          </div>
-
-          <h2 class="result-heading">匹配结果：</h2>
-          <ul id="resultList" class="result-list"></ul>
-        </section>
+        </div>
       </section>
     </main>
 
-    <script src="app.js"></script>
+    <!-- Mobile Fixed Bottom Navigation (Height 56px <= 8% of mobile viewport) -->
+    <nav class="mobile-bottom-nav" aria-label="移动端视图切换">
+      <button
+        type="button"
+        class="mobile-tab is-active"
+        data-target-tab="results"
+        aria-current="page"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <span class="mobile-tab-label">结果 <span id="mobileResultCount" class="tab-count">0</span></span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-tab"
+        data-target-tab="builder"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="20" height="16" x="2" y="4" rx="2" />
+          <path d="M6 8h.001" />
+          <path d="M10 8h.001" />
+          <path d="M14 8h.001" />
+          <path d="M18 8h.001" />
+          <path d="M8 12h.001" />
+          <path d="M12 12h.001" />
+          <path d="M16 12h.001" />
+          <path d="M7 16h10" />
+        </svg>
+        <span class="mobile-tab-label">符号键盘</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-tab"
+        data-target-tab="explain"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+        </svg>
+        <span class="mobile-tab-label">逐段解析</span>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="js/app.js"></script>
   </body>
 </html>
