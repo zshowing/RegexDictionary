@@ -8,22 +8,31 @@
     />
     <meta
       name="description"
-      content="英文单词正则搜索工具：支持可视化正则拼装、逐段语法解析、精准着色联动与 37 万词条毫秒级离线检索。"
+      content="英文单词正则搜索工具：支持可视化正则拼装、逐段语法解析、精准着色联动、发音查词与 37 万词条毫秒级离线检索。"
     />
     <meta property="og:title" content="英文单词正则搜索" />
     <meta
       property="og:description"
-      content="可视化正则表达式拼装与 37 万英文词条实时检索，支持逐段高亮解析与移动端触控体验。"
+      content="可视化正则表达式拼装与 37 万英文词条实时检索，支持逐段高亮解析、发音查词与移动端触控体验。"
     />
     <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b111e" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <title>英文单词正则搜索</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-      rel="stylesheet"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <script>
       (function () {
         try {
@@ -52,13 +61,27 @@
             type="file"
             id="dictFile"
             class="sr-only"
-            accept=".txt,text/plain"
+            accept=".txt,.tsv,.csv,text/plain,text/tab-separated-values,text/csv"
           />
+          <button
+            type="button"
+            id="resetDictBtn"
+            class="action-btn action-btn-subtle"
+            hidden
+            title="恢复默认 37 万词内置词典"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span class="action-btn-label">恢复内置</span>
+          </button>
+
           <button
             type="button"
             id="uploadDictBtn"
             class="action-btn"
-            title="导入本地 .txt 词典文件"
+            title="导入本地 .txt / .tsv / .csv 词典（支持每行单词或 单词+Tab+释义）"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -92,6 +115,11 @@
           </button>
         </div>
       </div>
+
+      <!-- Mobile-visible compact dictionary status bar -->
+      <div id="mobileDictMeta" class="mobile-dict-meta is-loading" aria-live="polite">
+        正在加载内置词典…
+      </div>
     </header>
 
     <main class="workbench">
@@ -101,6 +129,25 @@
           <div class="section-head">
             <label for="patternInput" class="section-title">正则表达式</label>
             <div class="toolbar-actions">
+              <button
+                type="button"
+                id="favoritePatternBtn"
+                class="ghost-btn"
+                aria-pressed="false"
+                title="收藏当前正则表达式"
+              >
+                ☆ 收藏
+              </button>
+              <button
+                type="button"
+                id="savedPanelToggleBtn"
+                class="ghost-btn"
+                aria-expanded="false"
+                aria-controls="savedDrawer"
+                title="查看最近搜索历史与收藏"
+              >
+                历史
+              </button>
               <button
                 type="button"
                 id="undoPatternBtn"
@@ -120,6 +167,14 @@
               </button>
               <button
                 type="button"
+                id="shareLinkBtn"
+                class="ghost-btn"
+                title="复制含当前检索条件的分享链接"
+              >
+                分享
+              </button>
+              <button
+                type="button"
                 id="clearPatternBtn"
                 class="ghost-btn ghost-btn-danger"
                 title="清空表达式"
@@ -127,6 +182,22 @@
                 清空
               </button>
             </div>
+          </div>
+
+          <!-- Collapsible History & Favorites Drawer -->
+          <div id="savedDrawer" class="saved-drawer" hidden>
+            <div class="saved-drawer-head">
+              <div class="segmented-control segmented-compact" role="group" aria-label="历史与收藏切换">
+                <button type="button" class="seg-btn is-active" data-saved-tab="favorites" aria-pressed="true">
+                  收藏 <span id="favCountBadge" class="mini-count">0</span>
+                </button>
+                <button type="button" class="seg-btn" data-saved-tab="recent" aria-pressed="false">
+                  最近 <span id="recentCountBadge" class="mini-count">0</span>
+                </button>
+              </div>
+              <button type="button" id="clearSavedTabBtn" class="link-btn">清空列表</button>
+            </div>
+            <div id="savedList" class="saved-list"></div>
           </div>
 
           <div class="pattern-field-wrap">
@@ -139,7 +210,7 @@
               autocapitalize="off"
               enterkeyhint="search"
               placeholder="输入正则表达式，例如 ^un.*ed$ 或 b[aeiou]{2}t"
-            >^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b</textarea>
+            >^un.*ed$</textarea>
           </div>
 
           <div class="mode-bar" role="group" aria-label="匹配选项">
@@ -175,7 +246,7 @@
 
           <div class="track-section">
             <div class="track-header">
-              <span class="subtle-label">表达式分段（悬停或点击任意片段联动高亮）</span>
+              <span class="subtle-label">表达式分段（悬停联动，点击锁定并定位源码）</span>
               <button
                 type="button"
                 id="unlockTokenBtn"
@@ -340,24 +411,24 @@
             </div>
 
             <div class="example-row" id="exampleRow">
-              <!-- 经典示例（还原原有示例并单独归类） -->
+              <!-- 经典示例 -->
               <button
                 type="button"
-                class="example-btn"
-                data-category="classic"
-                data-pattern="^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b"
-                data-hint="原版全按钮综合示例，涵盖字符类、量词、分组与锚点，匹配 strengths"
-              >
-                全按钮示例（默认）
-              </button>
-              <button
-                type="button"
-                class="example-btn"
+                class="example-btn is-active"
                 data-category="classic"
                 data-pattern="^un.*ed$"
                 data-hint="否定前缀 un- 开头且以 -ed 结尾的单词，如 unexpected、unabated"
               >
                 ^un.*ed$
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="sub.*tion"
+                data-hint="词缀对照：sub- 开头且 -tion 结尾的词群，如 subtraction、substitution"
+              >
+                sub.*tion
               </button>
               <button
                 type="button"
@@ -394,6 +465,15 @@
                 data-hint="反向引用查找含两组连续叠字的单词，如 balloon、committee、bookkeeper"
               >
                 含两组叠字
+              </button>
+              <button
+                type="button"
+                class="example-btn"
+                data-category="classic"
+                data-pattern="^\b\w*?([a-z])\d*[^aeiou]{2}[aeiou]+[^aeiou]{2,4}(?:ths|THS).?$\b"
+                data-hint="全按钮综合示例，涵盖字符类、量词、分组与锚点，匹配 strengths"
+              >
+                全按钮综合示例
               </button>
 
               <!-- 相同开头 -->
@@ -650,16 +730,65 @@
                 </button>
               </div>
 
+              <div class="segmented-control segmented-compact view-toggle-group" role="group" aria-label="视图布局">
+                <button type="button" class="seg-btn is-active" data-view="list" aria-pressed="true" title="单列列表视图">
+                  列表
+                </button>
+                <button type="button" class="seg-btn" data-view="grid" aria-pressed="false" title="紧凑多列网格视图">
+                  网格
+                </button>
+              </div>
+
               <button
                 type="button"
                 id="copyMatchesBtn"
                 class="ghost-btn"
                 disabled
-                title="复制当前匹配词表到剪贴板"
+                title="复制前 2000 条匹配词表到剪贴板"
               >
-                复制词表
+                复制
+              </button>
+
+              <button
+                type="button"
+                id="exportMatchesBtn"
+                class="ghost-btn"
+                disabled
+                title="导出全量匹配词表文件（支持导入 Anki / 词典）"
+              >
+                导出
               </button>
             </div>
+          </div>
+
+          <div class="results-filter-bar" role="group" aria-label="词长过滤">
+            <span class="filter-label">词长范围</span>
+            <label class="len-field">
+              <span class="sr-only">最短字母数</span>
+              <input
+                type="number"
+                id="minLenInput"
+                class="len-input"
+                min="1"
+                max="50"
+                inputmode="numeric"
+                placeholder="最短"
+              />
+            </label>
+            <span class="filter-sep" aria-hidden="true">–</span>
+            <label class="len-field">
+              <span class="sr-only">最长字母数</span>
+              <input
+                type="number"
+                id="maxLenInput"
+                class="len-input"
+                min="1"
+                max="50"
+                inputmode="numeric"
+                placeholder="最长"
+              />
+            </label>
+            <button type="button" id="clearLenBtn" class="link-btn" hidden>重置长度</button>
           </div>
 
           <ul id="resultList" class="result-list" aria-label="匹配的英文单词列表"></ul>
@@ -672,6 +801,52 @@
         </div>
       </section>
     </main>
+
+    <!-- Native Word Lookup & Pronunciation Dialog -->
+    <dialog id="wordDialog" class="word-dialog" aria-labelledby="dialogWordTitle">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <div class="dialog-title-wrap">
+            <h2 id="dialogWordTitle" class="dialog-word"></h2>
+            <span id="dialogPhonetic" class="dialog-phonetic"></span>
+          </div>
+          <div class="dialog-header-actions">
+            <button type="button" id="dialogSpeakUsBtn" class="ghost-btn dialog-speak-btn" title="美式英语朗读">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+              <span>美音</span>
+            </button>
+            <button type="button" id="dialogSpeakUkBtn" class="ghost-btn dialog-speak-btn" title="英式英语朗读">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+              <span>英音</span>
+            </button>
+            <button type="button" id="dialogCloseBtn" class="icon-btn" aria-label="关闭弹窗" title="关闭">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="dialogLocalDef" class="dialog-local-def" hidden></div>
+        <div id="dialogBody" class="dialog-body"></div>
+
+        <div class="dialog-footer">
+          <span class="dialog-footer-label">外部词典：</span>
+          <div class="dialog-links">
+            <a id="linkCambridge" class="ext-link" target="_blank" rel="noopener noreferrer">Cambridge</a>
+            <a id="linkMerriam" class="ext-link" target="_blank" rel="noopener noreferrer">Merriam-Webster</a>
+            <a id="linkYoudao" class="ext-link" target="_blank" rel="noopener noreferrer">有道词典</a>
+          </div>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Mobile Fixed Bottom Navigation (Height 56px <= 8% of mobile viewport) -->
     <nav class="mobile-bottom-nav" aria-label="移动端视图切换">

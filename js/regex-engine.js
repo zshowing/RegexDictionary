@@ -31,26 +31,106 @@ export function escapeHtml(value) {
 }
 
 /**
- * Splits raw dictionary text into trimmed, non-empty words.
+ * Splits raw dictionary text into deduplicated entries with optional definitions.
+ * Supports plain one-word-per-line files as well as TSV (`word\tdefinition`)
+ * or simple CSV (`word,definition`) vocab lists.
+ * @param {string} text
+ * @returns {{ words: string[], definitions: Map<string, string>, duplicateCount: number, hasDefinitions: boolean }}
+ */
+export function parseWordEntries(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  const words = [];
+  const definitions = new Map();
+  const seen = new Map(); // word -> index
+  let duplicateCount = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i].trim();
+    if (!rawLine) {
+      continue;
+    }
+
+    let word = rawLine;
+    let def = "";
+
+    const tabIdx = rawLine.indexOf("\t");
+    if (tabIdx > 0) {
+      word = rawLine.slice(0, tabIdx).trim();
+      def = rawLine.slice(tabIdx + 1).trim();
+    } else {
+      const commaIdx = rawLine.indexOf(",");
+      if (commaIdx > 0 && !/\s/.test(rawLine.slice(0, commaIdx))) {
+        const candidateWord = rawLine.slice(0, commaIdx).trim();
+        const candidateDef = rawLine.slice(commaIdx + 1).trim();
+        if (candidateWord && candidateDef) {
+          word = candidateWord;
+          def = candidateDef;
+        }
+      }
+    }
+
+    if (!word) {
+      continue;
+    }
+
+    if (seen.has(word)) {
+      duplicateCount += 1;
+      if (def && !definitions.has(word)) {
+        definitions.set(word, def);
+      }
+      continue;
+    }
+
+    seen.set(word, words.length);
+    words.push(word);
+    if (def) {
+      definitions.set(word, def);
+    }
+  }
+
+  return {
+    words,
+    definitions,
+    duplicateCount,
+    hasDefinitions: definitions.size > 0,
+  };
+}
+
+/**
+ * Splits raw dictionary text into trimmed, deduplicated, non-empty words.
  * @param {string} text
  * @returns {string[]}
  */
 export function parseWordList(text) {
-  const lines = text.split(/\r?\n/);
-  const words = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const word = lines[i].trim();
-    if (word.length > 0) {
-      words.push(word);
-    }
-  }
-  return words;
+  return parseWordEntries(text).words;
 }
 
 function consumeEscape(source, startIndex) {
   const next = source[startIndex + 1];
   if (!next) {
     return source.length;
+  }
+
+  // Handle \k<name> named backreference
+  if (next === "k" && source[startIndex + 2] === "<") {
+    const closeIdx = source.indexOf(">", startIndex + 3);
+    if (closeIdx !== -1) {
+      return closeIdx + 1;
+    }
+  }
+
+  // Handle \cA - \cZ control escape
+  if (next === "c" && /^[a-zA-Z]$/.test(source[startIndex + 2] || "")) {
+    return startIndex + 3;
+  }
+
+  // Handle multi-digit numeric backreference \1, \10, ...
+  if (/^[1-9]$/.test(next)) {
+    let i = startIndex + 2;
+    while (i < source.length && /[0-9]/.test(source[i])) {
+      i += 1;
+    }
+    return i;
   }
 
   // Handle \xHH
@@ -288,6 +368,12 @@ function describeToken(atom, quantifier, type) {
         base = "正向后行断言（仅判断，不消耗字符）";
       } else if (/^\(\?<!/.test(atom)) {
         base = "负向后行断言（仅判断，不消耗字符）";
+      } else if (/^\(\?<([^>]+)>/.test(atom)) {
+        const name = /^\(\?<([^>]+)>/.exec(atom)[1];
+        base = `命名捕获分组 “${name}”（整体匹配并可按名引用）`;
+      } else if (/^\(\?([ims-]+):/.test(atom)) {
+        const mods = /^\(\?([ims-]+):/.exec(atom)[1];
+        base = `修饰符非捕获分组（${mods}，仅局部生效）`;
       } else if (/^\(\?:/.test(atom)) {
         base = "非捕获分组（整体匹配，不保存分组）";
       } else {
@@ -297,8 +383,21 @@ function describeToken(atom, quantifier, type) {
     case "escape":
       if (ESCAPE_DESCRIPTIONS[atom]) {
         base = ESCAPE_DESCRIPTIONS[atom];
-      } else if (/^\\[1-9]$/.test(atom)) {
+      } else if (/^\\([1-9]\d*)$/.test(atom)) {
         base = `反向引用第 ${atom.slice(1)} 个捕获分组`;
+      } else if (/^\\k<([^>]+)>$/.test(atom)) {
+        const name = /^\\k<([^>]+)>$/.exec(atom)[1];
+        base = `命名反向引用分组 “${name}”`;
+      } else if (/^\\([pP])\{([^}]+)\}$/.test(atom)) {
+        const [, kind, prop] = /^\\([pP])\{([^}]+)\}$/.exec(atom);
+        base =
+          kind === "P"
+            ? `排除 Unicode 属性 “${prop}” 的字符`
+            : `Unicode 属性 “${prop}” 字符`;
+      } else if (/^\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[^}]+\})$/.test(atom)) {
+        base = `字符编码转义 ${atom}`;
+      } else if (/^\\c[a-zA-Z]$/.test(atom)) {
+        base = `控制字符转义 ${atom}`;
       } else {
         base = `转义字面字符 “${atom.slice(1)}”`;
       }
@@ -483,7 +582,47 @@ function remapBackreferences(fragment, groupIndexMap) {
   return result;
 }
 
+function collectExistingGroupNames(tokens) {
+  const names = new Set();
+  for (const token of tokens) {
+    const src = token.raw;
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === "\\") {
+        i = consumeEscape(src, i);
+        continue;
+      }
+      if (ch === "[") {
+        i = consumeCharClass(src, i);
+        continue;
+      }
+      if (ch === "(" && src[i + 1] === "?" && src[i + 2] === "<") {
+        const m = /^\(\?<([^=!>][^>]*)>/.exec(src.slice(i));
+        if (m) {
+          names.add(m[1]);
+          i += m[0].length;
+          continue;
+        }
+      }
+      i += 1;
+    }
+  }
+  return names;
+}
+
+function chooseSafeGroupPrefix(existingNames) {
+  let prefix = "__wm_seg_";
+  while (Array.from(existingNames).some((name) => name.startsWith(prefix))) {
+    prefix += "x_";
+  }
+  return prefix;
+}
+
 function buildSegmentedPattern(tokens) {
+  const existingNames = collectExistingGroupNames(tokens);
+  const groupPrefix = chooseSafeGroupPrefix(existingNames);
+
   // Pass 1: Build original -> shifted capturing group index map
   const groupIndexMap = new Map();
   let origGroupNum = 0;
@@ -491,7 +630,7 @@ function buildSegmentedPattern(tokens) {
 
   for (const token of tokens) {
     if (token.consumes) {
-      newGroupNum += 1; // Outer (?<segN>...) wrapper
+      newGroupNum += 1; // Outer (?<__wm_seg_N>...) wrapper
     }
     const innerGroups = countCapturingGroups(token.raw);
     for (let g = 0; g < innerGroups; g += 1) {
@@ -513,7 +652,7 @@ function buildSegmentedPattern(tokens) {
         : token.raw;
 
     if (token.consumes) {
-      const groupName = `seg${groupIndex}`;
+      const groupName = `${groupPrefix}${groupIndex}`;
       source += `(?<${groupName}>${rewritten})`;
       map.push({ tokenId: token.id, colorIndex: token.colorIndex, groupName });
       groupIndex += 1;
